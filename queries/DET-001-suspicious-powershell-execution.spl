@@ -1,0 +1,12 @@
+index=sysmon earliest=-5m@m latest=now EventID=1
+(Image="*\\powershell.exe" OR Image="*\\pwsh.exe")
+| eval detection_reason=mvappend(
+    if(match(CommandLine,"(?i)(encodedcommand|-enc\s)"),"Encoded PowerShell",null()),
+    if(match(CommandLine,"(?i)(executionpolicy\s+bypass|-ep\s+bypass)"),"Execution policy bypass",null()),
+    if(match(CommandLine,"(?i)(invoke-webrequest|iwr\s|wget\s)"),"Download command",null()),
+    if(match(CommandLine,"(?i)(downloadstring|invoke-expression|\biex\b)"),"In-memory execution",null()),
+    if(match(CommandLine,"(?i)(windowstyle\s+hidden|-w\s+hidden)"),"Hidden PowerShell",null())
+)
+| where mvcount(detection_reason)>0
+| table _time host User detection_reason Image CommandLine ParentImage ParentCommandLine
+| sort - _time
